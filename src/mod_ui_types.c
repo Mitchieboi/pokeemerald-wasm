@@ -122,39 +122,4 @@ void ModTypeIcon_Destroy(u8 *spriteId)
     }
 }
 
-// --- party menu ---------------------------------------------------------------------
-
-static u8 sPartyIcons[PARTY_SIZE][2];
-
-void ModTypeIcons_ResetParty(void)
-{
-    u32 s, i;
-    for (s = 0; s < PARTY_SIZE; s++)
-        for (i = 0; i < 2; i++)
-            sPartyIcons[s][i] = SPRITE_NONE;
-}
-
-void ModTypeIcons_PartySlot(u8 slot, u16 species, s16 x, s16 y, u8 spacing)
-{
-    u8 types[2];
-    u32 i, count;
-
-    if (slot >= PARTY_SIZE)
-        return;
-    for (i = 0; i < 2; i++)
-        ModTypeIcon_Destroy(&sPartyIcons[slot][i]);
-    if (species == SPECIES_NONE || species >= NUM_SPECIES)
-        return;
-    types[0] = gSpeciesInfo[species].types[0];
-    types[1] = gSpeciesInfo[species].types[1];
-    count = (types[0] == types[1]) ? 1 : 2;
-    for (i = 0; i < count; i++)
-    {
-        u8 id = ModTypeIcon_Create(types[i], x + i * spacing, y, 1, 0);
-        if (id == SPRITE_NONE)
-            break;
-        sPartyIcons[slot][i] = id;
-    }
-}
-
 #endif // WASM
