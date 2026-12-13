@@ -8,7 +8,7 @@
 #endif
 #if WASM
 #include "mod/mod_randomizer.h"
-#define TRAINER_SPECIES(x) ModRandomizeSpecies(MOD_RAND_GROUP_TRAINER, x)
+#define TRAINER_SPECIES(x) ModRandomizeTrainerMon(trainerNum, i, x)
 #else
 #define TRAINER_SPECIES(x) (x)
 #endif

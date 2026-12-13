@@ -26,7 +26,8 @@
 #define MOD_RAND_ENABLED (1 << 0)
 #define MOD_RAND_POWER_BALANCE (1 << 1) // replacement has the same evolutionary status
 #define MOD_RAND_MATCH_TYPES (1 << 2)   // replacement shares a type
-// randWild only, for grass/water/fishing encounters. Neither: one swap per species for the whole game.
+// randWild, for grass/water/fishing encounters. Neither: one swap per species for the whole game.
+// randTrainers takes MOD_RAND_PER_ENCOUNTER: every Pokémon of every trainer is its own roll.
 #define MOD_RAND_PER_ROUTE (1 << 3)     // each map has its own swap per species
 #define MOD_RAND_PER_ENCOUNTER (1 << 4) // every encounter is rolled afresh
 

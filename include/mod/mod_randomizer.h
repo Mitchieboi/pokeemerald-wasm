@@ -20,6 +20,9 @@ u16 ModRandomizeSpecies(u8 group, u16 species);
 // Wild-encounter variant: identity inside the Battle Pyramid / Battle Pike, which
 // read the species back as a table index.
 u16 ModRandomizeWildEncounter(u16 species);
+// A trainer's Pokémon: by species, or (MOD_RAND_PER_ENCOUNTER) its own roll for that trainer and
+// party slot. The roll comes from the seed, so the trainer has the same team every time.
+u16 ModRandomizeTrainerMon(u16 trainerId, u8 slot, u16 species);
 
 // Species metadata (also used by the Nuzlocke dupes clause and by tests).
 bool8 ModSpeciesIsValid(u16 species);

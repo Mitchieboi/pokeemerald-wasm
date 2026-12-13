@@ -291,4 +291,20 @@ u16 ModRandomizeWildEncounter(u16 species)
     }
 }
 
+u16 ModRandomizeTrainerMon(u16 trainerId, u8 slot, u16 species)
+{
+    const struct ModSettings *settings = ModGetSettings();
+    u8 flags = settings->randTrainers;
+    u32 state;
+
+    if (!(flags & MOD_RAND_ENABLED) || !(flags & MOD_RAND_PER_ENCOUNTER) || !ModSpeciesIsValid(species))
+        return ModRandomizeSpecies(MOD_RAND_GROUP_TRAINER, species);
+
+    BuildMeta();
+    state = settings->seed ^ (0x9E3779B1u * ((u32)trainerId + 1)) ^ (0x85EBCA77u * ((u32)slot + 1)) ^ 0x165667B1u;
+    NextRandom(&state);
+    NextRandom(&state);
+    return PickReplacement(species, flags, (settings->randFlags & MOD_RANDF_ALLOW_LEGENDARIES) != 0, &state);
+}
+
 #endif // WASM

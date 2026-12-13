@@ -147,13 +147,12 @@ bool8 ModQolTryStartFastStartScene(void)
 
 // Continuous saving (multiplayer): the page calls this every few seconds and the game saves, without
 // a word, whenever the player is simply standing or walking in the field. Returns TRUE if it saved.
+// A save in the middle of a step is fine: the position already names the tile being stepped onto.
 bool8 ModAutosave(void)
 {
     if (gMain.callback2 != CB2_Overworld)
         return FALSE;
     if (ArePlayerFieldControlsLocked() || ScriptContext_IsEnabled() || gPaletteFade.active)
-        return FALSE;
-    if (gPlayerAvatar.tileTransitionState == T_TILE_TRANSITION)
         return FALSE;
     // Saving inside a Battle Frontier challenge or Trainer Hill run has its own meaning there.
     if (InBattlePyramid_() || InBattlePike() || InTrainerHillChallenge() || gSaveBlock2Ptr->frontier.challengeStatus != 0)
