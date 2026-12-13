@@ -204,12 +204,25 @@ static void Commit(u32 seq)
     TrySavingData(SAVE_NORMAL);
 }
 
+// Field input stops being processed while the controls are locked, so the message is closed
+// (and the controls handed back) by a task rather than from ModMpTryApplyEvents().
+static void Task_CloseMessage(u8 taskId)
+{
+    if (!IsFieldMessageBoxHidden())
+        return;
+    HideFieldMessageBox();
+    UnlockPlayerFieldControls();
+    sMessageActive = FALSE;
+    DestroyTask(taskId);
+}
+
 static void ShowMessage(const u8 *template)
 {
     StringExpandPlaceholders(gStringVar4, template);
     ShowFieldMessage(gStringVar4);
     LockPlayerFieldControls();
     sMessageActive = TRUE;
+    CreateTask(Task_CloseMessage, 80);
 }
 
 static void ApplyKill(struct ModMpInEvent *ev)
@@ -296,12 +309,10 @@ bool8 ModMpTryApplyEvents(void)
 
     if (sMessageActive)
     {
-        if (!IsFieldMessageBoxHidden())
+        if (FuncIsActiveTask(Task_CloseMessage))
             return TRUE;
-        HideFieldMessageBox();
-        UnlockPlayerFieldControls();
+        // The task was cleared with the rest (a map load, a battle): nothing is left to close.
         sMessageActive = FALSE;
-        return TRUE;
     }
     if (ModMpTryStartGhostBattle() || ModMpTryStartLinkBattle())
         return TRUE;
@@ -326,7 +337,10 @@ bool8 ModMpTryApplyEvents(void)
         case MOD_MPIN_TRADE: ApplyTrade(&ev); break;
         default: Commit(ev.seq); break;
         }
-        return TRUE;
+        // Returning TRUE locks the controls, so only do it when something will unlock them:
+        // a message on screen or the trade scene. Events applied silently just carry on.
+        if (sMessageActive || sTradeSceneSeq)
+            return TRUE;
     }
     return FALSE;
 }

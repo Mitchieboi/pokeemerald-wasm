@@ -66,6 +66,9 @@ static void SpriteCB_MpRemote(struct Sprite *sprite)
 {
     struct MpRemote *r = &sRemotes[sprite->sMpSlot];
     SetObjectSubpriorityByElevation(r->elevation, sprite, 1);
+    // OAM coordinates wrap (y every 256px, x every 512px), so a player far away on the
+    // same map would be drawn on screen unless the sprite is hidden while out of view.
+    UpdateObjectEventSpriteInvisibility(sprite, FALSE);
 }
 
 static bool8 IsOurSprite(struct MpRemote *r, u32 slot)
@@ -251,6 +254,8 @@ static void UpdateRemote(struct MpRemote *r, u32 slot)
     {
         StartSpriteAnimIfDifferent(sprite, GetFaceDirectionAnimNum(r->facing));
     }
+    // Again after moving (and after the camera moved this frame), before the OAM buffer is built.
+    UpdateObjectEventSpriteInvisibility(sprite, FALSE);
 }
 
 void ModMpOverworldTick(void)
