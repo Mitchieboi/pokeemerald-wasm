@@ -7,6 +7,7 @@
 bool8 ModQolSkipIntro(void);
 bool8 ModQolInstantText(void);
 bool8 ModQolAutoRun(void);
+bool8 ModAutosave(void);
 
 // Applied once from ModOnNewGame().
 void ModQolApplyNewGameDefaults(void);

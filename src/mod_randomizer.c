@@ -4,6 +4,7 @@
 #include "mod/mod_randomizer.h"
 #include "pokemon.h"
 #include "random.h"
+#include "overworld.h"
 #include "constants/species.h"
 #include "constants/layouts.h"
 
@@ -164,12 +165,37 @@ static bool8 SharesType(u16 a, u16 b)
     return ta[0] == tb[0] || ta[0] == tb[1] || ta[1] == tb[0] || ta[1] == tb[1];
 }
 
-static void BuildGroup(u8 group, u32 seed, u8 flags, bool8 allowLegendaries)
+// One replacement for `s` under the group's rules, drawn with `state`.
+static u16 PickReplacement(u16 s, u8 flags, bool8 allowLegendaries, u32 *state)
 {
     u16 pool[NUM_SPECIES];
     u16 typed[NUM_SPECIES];
+    u32 poolCount = 0, typedCount = 0;
+    u16 c;
+
+    for (c = 1; c < NUM_SPECIES; c++)
+    {
+        if (!ModSpeciesIsValid(c))
+            continue;
+        if (!allowLegendaries && ModSpeciesIsLegendary(c) && !ModSpeciesIsLegendary(s))
+            continue;
+        if ((flags & MOD_RAND_POWER_BALANCE) && (sStage[c] != sStage[s] || sChainLength[c] != sChainLength[s]))
+            continue;
+        pool[poolCount++] = c;
+        if ((flags & MOD_RAND_MATCH_TYPES) && SharesType(c, s))
+            typed[typedCount++] = c;
+    }
+    if ((flags & MOD_RAND_MATCH_TYPES) && typedCount > 0)
+        return typed[NextRandom(state) % typedCount];
+    if (poolCount > 0)
+        return pool[NextRandom(state) % poolCount];
+    return s;
+}
+
+static void BuildGroup(u8 group, u32 seed, u8 flags, bool8 allowLegendaries)
+{
     u32 state = seed ^ (0x9E3779B9u * (group + 1)) ^ 0x6D2B79F5u;
-    u16 s, c;
+    u16 s;
 
     for (s = 0; s < NUM_SPECIES; s++)
         sMap[group][s] = s;
@@ -178,25 +204,8 @@ static void BuildGroup(u8 group, u32 seed, u8 flags, bool8 allowLegendaries)
 
     for (s = 1; s < NUM_SPECIES; s++)
     {
-        u32 poolCount = 0, typedCount = 0;
-        if (!ModSpeciesIsValid(s))
-            continue;
-        for (c = 1; c < NUM_SPECIES; c++)
-        {
-            if (!ModSpeciesIsValid(c))
-                continue;
-            if (!allowLegendaries && ModSpeciesIsLegendary(c) && !ModSpeciesIsLegendary(s))
-                continue;
-            if ((flags & MOD_RAND_POWER_BALANCE) && (sStage[c] != sStage[s] || sChainLength[c] != sChainLength[s]))
-                continue;
-            pool[poolCount++] = c;
-            if ((flags & MOD_RAND_MATCH_TYPES) && SharesType(c, s))
-                typed[typedCount++] = c;
-        }
-        if ((flags & MOD_RAND_MATCH_TYPES) && typedCount > 0)
-            sMap[group][s] = typed[NextRandom(&state) % typedCount];
-        else if (poolCount > 0)
-            sMap[group][s] = pool[NextRandom(&state) % poolCount];
+        if (ModSpeciesIsValid(s))
+            sMap[group][s] = PickReplacement(s, flags, allowLegendaries, &state);
     }
 }
 
@@ -254,7 +263,32 @@ u16 ModRandomizeWildEncounter(u16 species)
     if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR
      || gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_WILD_MONS)
         return species;
-    return ModRandomizeSpecies(MOD_RAND_GROUP_WILD, species);
+    {
+        const struct ModSettings *settings = ModGetSettings();
+        u8 flags = settings->randWild;
+        bool8 allowLegendaries = (settings->randFlags & MOD_RANDF_ALLOW_LEGENDARIES) != 0;
+        u32 state;
+
+        if (!(flags & MOD_RAND_ENABLED) || !ModSpeciesIsValid(species)
+         || !(flags & (MOD_RAND_PER_ROUTE | MOD_RAND_PER_ENCOUNTER)))
+            return ModRandomizeSpecies(MOD_RAND_GROUP_WILD, species);
+
+        BuildMeta();
+        if (flags & MOD_RAND_PER_ENCOUNTER)
+        {
+            // Every encounter is its own roll.
+            state = ((u32)Random() << 16) | Random();
+        }
+        else
+        {
+            // The same species on the same map always becomes the same thing; other maps differ.
+            u32 map = ((u32)gSaveBlock1Ptr->location.mapGroup << 8) | (u8)gSaveBlock1Ptr->location.mapNum;
+            state = settings->seed ^ (0x85EBCA6Bu * (map + 1)) ^ (0xC2B2AE35u * species) ^ 0x27D4EB2Fu;
+            NextRandom(&state);
+            NextRandom(&state);
+        }
+        return PickReplacement(species, flags, allowLegendaries, &state);
+    }
 }
 
 #endif // WASM

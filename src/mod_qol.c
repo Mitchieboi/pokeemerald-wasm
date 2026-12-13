@@ -4,6 +4,15 @@
 #include "mod/mod_qol.h"
 #include "event_data.h"
 #include "overworld.h"
+#include "battle_pike.h"
+#include "battle_pyramid.h"
+#include "field_player_avatar.h"
+#include "fieldmap.h"
+#include "global.fieldmap.h"
+#include "main.h"
+#include "palette.h"
+#include "save.h"
+#include "trainer_hill.h"
 #include "script.h"
 #include "constants/flags.h"
 #include "constants/vars.h"
@@ -136,4 +145,20 @@ bool8 ModQolTryStartFastStartScene(void)
     return TRUE;
 }
 
+// Continuous saving (multiplayer): the page calls this every few seconds and the game saves, without
+// a word, whenever the player is simply standing or walking in the field. Returns TRUE if it saved.
+bool8 ModAutosave(void)
+{
+    if (gMain.callback2 != CB2_Overworld)
+        return FALSE;
+    if (ArePlayerFieldControlsLocked() || ScriptContext_IsEnabled() || gPaletteFade.active)
+        return FALSE;
+    if (gPlayerAvatar.tileTransitionState == T_TILE_TRANSITION)
+        return FALSE;
+    // Saving inside a Battle Frontier challenge or Trainer Hill run has its own meaning there.
+    if (InBattlePyramid_() || InBattlePike() || InTrainerHillChallenge() || gSaveBlock2Ptr->frontier.challengeStatus != 0)
+        return FALSE;
+    SaveMapView();
+    return TrySavingData(SAVE_NORMAL) == SAVE_STATUS_OK;
+}
 #endif // WASM

@@ -390,7 +390,9 @@ static void CreateBattleStartTask(u8 transition, u16 song)
 // Ghost battles (mod_mp_ghost.c)
 void ModMpStartBattleTask(u16 song)
 {
-    CreateBattleStartTask(B_TRANSITION_SHRED_SPLIT, song);
+    // Not B_TRANSITION_SHRED_SPLIT: its end check reads leftover scanline data and only passes by
+    // luck (never again after the first map change), which left the screen black.
+    CreateBattleStartTask(B_TRANSITION_BIG_POKEBALL, song);
 }
 #endif
 
