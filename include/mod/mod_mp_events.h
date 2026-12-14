@@ -81,4 +81,72 @@ struct ModMpMonInfo
 struct ModMpMonInfo *ModMpMonInfo(u32 where);
 struct Pokemon *ModMpExportMon(u32 where);
 
+// Everything the summary screen shows about a party Pokémon, for the page's team window.
+struct ModMpMonDetail
+{
+    /*0x00*/ u16 hp;
+    /*0x02*/ u16 maxHp;
+    /*0x04*/ u16 stats[5];          // attack, defense, speed, sp. attack, sp. defense
+    /*0x0E*/ u16 moves[4];
+    /*0x16*/ u16 item;
+    /*0x18*/ u8 status;             // 0 none, 1 sleep, 2 poison, 3 burn, 4 freeze, 5 paralysis, 6 bad poison
+    /*0x19*/ u8 nature;
+    /*0x1A*/ u8 gender;             // 0 male, 1 female, 2 none
+    /*0x1B*/ u8 expPercent;         // progress to the next level
+    /*0x1C*/ u8 pp[4];
+    /*0x20*/ u8 maxPp[4];
+    /*0x24*/ u8 moveType[4];
+    /*0x28*/ u8 movePower[4];
+    /*0x2C*/ u8 moveAccuracy[4];
+    /*0x30*/ u8 moveNames[4][13];
+    /*0x64*/ u8 abilityName[13];
+    /*0x71*/ u8 itemName[15];
+}; /* size = 0x80 */
+struct ModMpMonDetail *ModMpMonDetail(u32 where);
+
+// A species and the moves it learns by level, for the page's learnset lookup.
+#define MOD_DEX_MAX_MOVES 32
+struct ModDexMove
+{
+    /*0x00*/ u8 level;
+    /*0x01*/ u8 type;
+    /*0x02*/ u8 power;
+    /*0x03*/ u8 accuracy;
+    /*0x04*/ u8 name[13];
+    /*0x11*/ u8 unused;
+    /*0x12*/ u16 move;              // for ModDexMoveInfo
+}; /* size = 0x14 */
+struct ModDexEntry
+{
+    /*0x00*/ u8 name[11];
+    /*0x0B*/ u8 types[2];
+    /*0x0D*/ u8 valid;              // a real species (not one of the unused slots)
+    /*0x0E*/ u8 moveCount;
+    /*0x0F*/ u8 unused;
+    /*0x10*/ struct ModDexMove moves[MOD_DEX_MAX_MOVES];
+};
+struct ModDexEntry *ModDexEntry(u32 species);
+u32 ModDexSpeciesCount(void);
+// The rest of what the game knows about a move.
+struct ModDexMoveInfo
+{
+    /*0x00*/ u8 pp;
+    /*0x01*/ u8 effectChance;       // of its extra effect, in percent (0: none, or certain)
+    /*0x02*/ u8 target;             // MOVE_TARGET_*
+    /*0x03*/ s8 priority;
+    /*0x04*/ u8 flags;              // FLAG_MAKES_CONTACT and the rest
+    /*0x05*/ u8 description[123];
+}; /* size = 0x80 */
+struct ModDexMoveInfo *ModDexMoveInfo(u32 move);
+// What a species evolves into: EVOS_PER_MON entries, unused ones with target 0.
+struct ModDexEvo
+{
+    /*0x00*/ u16 method;            // EVO_*
+    /*0x02*/ u16 param;             // level, or item id
+    /*0x04*/ u16 target;
+    /*0x06*/ u8 itemName[14];       // for the methods that use an item
+}; /* size = 0x14 */
+struct ModDexEvo *ModDexEvolutions(u32 species);
+u32 ModDexFamilyRoot(u32 species);
+
 #endif // GUARD_MOD_MP_EVENTS_H

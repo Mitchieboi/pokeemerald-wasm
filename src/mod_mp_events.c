@@ -5,6 +5,7 @@
 #include "mod/mod_mp_ghost.h"
 #include "mod/mod_mp_link.h"
 #include "mod/mod_nuzlocke.h"
+#include "mod/mod_randomizer.h"
 #include "data.h"
 #include "event_data.h"
 #include "field_message_box.h"
@@ -18,6 +19,13 @@
 #include "task.h"
 #include "constants/species.h"
 #include "constants/characters.h"
+#include "battle.h"
+#include "battle_main.h"
+#include "item.h"
+#include "pokemon_summary_screen.h"
+#include "constants/battle.h"
+#include "constants/items.h"
+#include "constants/moves.h"
 
 #define OUT_QUEUE_LEN 16
 #define IN_QUEUE_LEN 8
@@ -378,6 +386,167 @@ struct ModMpMonInfo *ModMpMonInfo(u32 where)
         sInfo.types[1] = gSpeciesInfo[sInfo.species].types[1];
     }
     return &sInfo;
+}
+
+static struct ModMpMonDetail sDetail;
+
+struct ModMpMonDetail *ModMpMonDetail(u32 where)
+{
+    static const u8 statIds[5] = {MON_DATA_ATK, MON_DATA_DEF, MON_DATA_SPEED, MON_DATA_SPATK, MON_DATA_SPDEF};
+    struct Pokemon *mon;
+    u32 i, status, exp;
+    u16 species;
+    u8 level, gender, ppBonuses;
+
+    if (where >= PARTY_SIZE)
+        return NULL;
+    mon = &gPlayerParty[where];
+    species = GetMonData(mon, MON_DATA_SPECIES);
+    if (species == SPECIES_NONE || species >= NUM_SPECIES)
+        return NULL;
+    memset(&sDetail, 0, sizeof(sDetail));
+    sDetail.hp = GetMonData(mon, MON_DATA_HP);
+    sDetail.maxHp = GetMonData(mon, MON_DATA_MAX_HP);
+    for (i = 0; i < 5; i++)
+        sDetail.stats[i] = GetMonData(mon, statIds[i]);
+
+    status = GetMonData(mon, MON_DATA_STATUS);
+    if (status & STATUS1_TOXIC_POISON) sDetail.status = 6;
+    else if (status & STATUS1_SLEEP) sDetail.status = 1;
+    else if (status & STATUS1_POISON) sDetail.status = 2;
+    else if (status & STATUS1_BURN) sDetail.status = 3;
+    else if (status & STATUS1_FREEZE) sDetail.status = 4;
+    else if (status & STATUS1_PARALYSIS) sDetail.status = 5;
+
+    sDetail.nature = GetNature(mon);
+    gender = GetMonGender(mon);
+    sDetail.gender = gender == MON_MALE ? 0 : gender == MON_FEMALE ? 1 : 2;
+
+    level = GetMonData(mon, MON_DATA_LEVEL);
+    if (level < MAX_LEVEL)
+    {
+        u32 from = gExperienceTables[gSpeciesInfo[species].growthRate][level];
+        u32 to = gExperienceTables[gSpeciesInfo[species].growthRate][level + 1];
+        exp = GetMonData(mon, MON_DATA_EXP);
+        if (to > from && exp >= from)
+            sDetail.expPercent = exp >= to ? 100 : ((exp - from) * 100) / (to - from);
+    }
+
+    ppBonuses = GetMonData(mon, MON_DATA_PP_BONUSES);
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        u16 move = GetMonData(mon, MON_DATA_MOVE1 + i);
+        if (move == MOVE_NONE || move >= MOVES_COUNT)
+            continue;
+        sDetail.moves[i] = move;
+        sDetail.pp[i] = GetMonData(mon, MON_DATA_PP1 + i);
+        sDetail.maxPp[i] = CalculatePPWithBonus(move, ppBonuses, i);
+        sDetail.moveType[i] = gBattleMoves[move].type;
+        sDetail.movePower[i] = gBattleMoves[move].power;
+        sDetail.moveAccuracy[i] = gBattleMoves[move].accuracy;
+        StringCopy(sDetail.moveNames[i], gMoveNames[move]);
+    }
+    StringCopy(sDetail.abilityName, gAbilityNames[GetMonAbility(mon)]);
+    sDetail.item = GetMonData(mon, MON_DATA_HELD_ITEM);
+    if (sDetail.item != ITEM_NONE)
+        CopyItemName(sDetail.item, sDetail.itemName);
+    return &sDetail;
+}
+
+static struct ModDexEntry sDex;
+
+u32 ModDexSpeciesCount(void)
+{
+    return NUM_SPECIES;
+}
+
+struct ModDexEntry *ModDexEntry(u32 species)
+{
+    const u16 *learnset;
+    u32 i;
+
+    memset(&sDex, 0, sizeof(sDex));
+    if (species == SPECIES_NONE || species >= NUM_SPECIES || !ModSpeciesIsValid(species))
+        return &sDex;
+    sDex.valid = TRUE;
+    StringCopy(sDex.name, gSpeciesNames[species]);
+    sDex.types[0] = gSpeciesInfo[species].types[0];
+    sDex.types[1] = gSpeciesInfo[species].types[1];
+    learnset = gLevelUpLearnsets[species];
+    for (i = 0; learnset != NULL && learnset[i] != 0xFFFF && sDex.moveCount < MOD_DEX_MAX_MOVES; i++)
+    {
+        u16 move = learnset[i] & 0x01FF;
+        struct ModDexMove *out;
+        if (move == MOVE_NONE || move >= MOVES_COUNT)
+            continue;
+        out = &sDex.moves[sDex.moveCount++];
+        out->level = learnset[i] >> 9;
+        out->type = gBattleMoves[move].type;
+        out->power = gBattleMoves[move].power;
+        out->accuracy = gBattleMoves[move].accuracy;
+        out->move = move;
+        StringCopy(out->name, gMoveNames[move]);
+    }
+    return &sDex;
+}
+
+static struct ModDexMoveInfo sDexMove;
+
+struct ModDexMoveInfo *ModDexMoveInfo(u32 move)
+{
+    const u8 *text;
+    u32 i;
+
+    memset(&sDexMove, 0, sizeof(sDexMove));
+    sDexMove.description[0] = EOS;
+    if (move == MOVE_NONE || move >= MOVES_COUNT)
+        return &sDexMove;
+    sDexMove.pp = gBattleMoves[move].pp;
+    sDexMove.effectChance = gBattleMoves[move].secondaryEffectChance;
+    sDexMove.target = gBattleMoves[move].target;
+    sDexMove.priority = gBattleMoves[move].priority;
+    sDexMove.flags = gBattleMoves[move].flags;
+    text = gMoveDescriptionPointers[move - 1];
+    for (i = 0; i < sizeof(sDexMove.description) - 1 && text[i] != EOS; i++)
+        sDexMove.description[i] = text[i] == CHAR_NEWLINE ? CHAR_SPACE : text[i];
+    sDexMove.description[i] = EOS;
+    return &sDexMove;
+}
+
+extern const struct Evolution gEvolutionTable[][EVOS_PER_MON];
+static struct ModDexEvo sDexEvos[EVOS_PER_MON];
+
+struct ModDexEvo *ModDexEvolutions(u32 species)
+{
+    u32 i;
+
+    memset(sDexEvos, 0, sizeof(sDexEvos));
+    if (species == SPECIES_NONE || species >= NUM_SPECIES)
+        return sDexEvos;
+    for (i = 0; i < EVOS_PER_MON; i++)
+    {
+        const struct Evolution *evo = &gEvolutionTable[species][i];
+        if (evo->method == 0 || evo->targetSpecies == SPECIES_NONE || evo->targetSpecies >= NUM_SPECIES)
+            continue;
+        sDexEvos[i].method = evo->method;
+        sDexEvos[i].param = evo->param;
+        sDexEvos[i].target = evo->targetSpecies;
+        if ((evo->method == EVO_ITEM || evo->method == EVO_TRADE_ITEM) && evo->param != ITEM_NONE && evo->param < ITEMS_COUNT)
+        {
+            u8 name[ITEM_NAME_LENGTH + 2];
+            CopyItemName(evo->param, name);
+            name[13] = EOS;
+            StringCopy(sDexEvos[i].itemName, name);
+        }
+    }
+    return sDexEvos;
+}
+
+u32 ModDexFamilyRoot(u32 species)
+{
+    if (species == SPECIES_NONE || species >= NUM_SPECIES)
+        return 0;
+    return ModSpeciesFamilyRoot(species);
 }
 
 struct Pokemon *ModMpExportMon(u32 where)

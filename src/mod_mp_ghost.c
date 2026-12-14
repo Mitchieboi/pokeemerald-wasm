@@ -19,6 +19,7 @@
 #include "sprite.h"
 #include "string_util.h"
 #include "constants/battle.h"
+#include "constants/items.h"
 #include "constants/trainers.h"
 #include "constants/characters.h"
 #include "constants/songs.h"
@@ -41,6 +42,7 @@ static u32 sSavedMoney;
 static struct ItemSlot sSavedItems[BAG_ITEMS_COUNT];
 static struct ItemSlot sSavedBalls[BAG_POKEBALLS_COUNT];
 static struct ItemSlot sSavedBerries[BAG_BERRIES_COUNT];
+static u32 sSavedKey; // the bag's quantities are stored scrambled with this
 
 static const u8 sText_GoodBattle[] = _("That was a great battle!");
 
@@ -144,6 +146,20 @@ void ModMpSnapshotPlayer(void)
     memcpy(sSavedItems, gSaveBlock1Ptr->bagPocket_Items, sizeof(sSavedItems));
     memcpy(sSavedBalls, gSaveBlock1Ptr->bagPocket_PokeBalls, sizeof(sSavedBalls));
     memcpy(sSavedBerries, gSaveBlock1Ptr->bagPocket_Berries, sizeof(sSavedBerries));
+    sSavedKey = gSaveBlock2Ptr->encryptionKey;
+}
+
+// The game picks a new key for the bag's quantities whenever a battle starts, so the copies
+// taken before the battle have to be moved to the key in use now.
+static void RestorePocket(struct ItemSlot *dst, const struct ItemSlot *src, u32 count)
+{
+    u32 i;
+    u16 rekey = (u16)sSavedKey ^ (u16)gSaveBlock2Ptr->encryptionKey;
+    for (i = 0; i < count; i++)
+    {
+        dst[i].itemId = src[i].itemId;
+        dst[i].quantity = src[i].quantity ^ rekey;
+    }
 }
 
 void ModMpRestorePlayer(void)
@@ -153,12 +169,43 @@ void ModMpRestorePlayer(void)
         gPlayerParty[i] = sSavedParty[i];
     CalculatePlayerPartyCount();
     SetMoney(&gSaveBlock1Ptr->money, sSavedMoney);
-    memcpy(gSaveBlock1Ptr->bagPocket_Items, sSavedItems, sizeof(sSavedItems));
-    memcpy(gSaveBlock1Ptr->bagPocket_PokeBalls, sSavedBalls, sizeof(sSavedBalls));
-    memcpy(gSaveBlock1Ptr->bagPocket_Berries, sSavedBerries, sizeof(sSavedBerries));
+    RestorePocket(gSaveBlock1Ptr->bagPocket_Items, sSavedItems, BAG_ITEMS_COUNT);
+    RestorePocket(gSaveBlock1Ptr->bagPocket_PokeBalls, sSavedBalls, BAG_POKEBALLS_COUNT);
+    RestorePocket(gSaveBlock1Ptr->bagPocket_Berries, sSavedBerries, BAG_BERRIES_COUNT);
 }
 
 // Both sides start fresh; fallen Nuzlocke Pokémon stay fallen.
+// Saves made before the fix above can hold stacks with impossible quantities (a "full" bag).
+// The real numbers are gone: the top bits of the damage are known (no stack is above 99), the
+// bottom seven are not, so each broken stack becomes whatever those bits say, within 1-99.
+// Returns how many stacks were repaired.
+static u32 RepairPocket(struct ItemSlot *slots, u32 count, u16 max)
+{
+    u32 i, fixed = 0;
+    u16 key = (u16)gSaveBlock2Ptr->encryptionKey;
+    for (i = 0; i < count; i++)
+    {
+        u16 quantity = slots[i].quantity ^ key;
+        if (slots[i].itemId == ITEM_NONE || quantity <= max)
+            continue;
+        quantity &= 0x7F;
+        if (quantity < 1) quantity = 1;
+        if (quantity > 99) quantity = 99;
+        slots[i].quantity = quantity ^ key;
+        fixed++;
+    }
+    return fixed;
+}
+
+u32 ModMpRepairBag(void)
+{
+    if (gSaveBlock1Ptr == NULL || gSaveBlock2Ptr == NULL)
+        return 0;
+    return RepairPocket(gSaveBlock1Ptr->bagPocket_Items, BAG_ITEMS_COUNT, MAX_BAG_ITEM_CAPACITY)
+         + RepairPocket(gSaveBlock1Ptr->bagPocket_PokeBalls, BAG_POKEBALLS_COUNT, MAX_BAG_ITEM_CAPACITY)
+         + RepairPocket(gSaveBlock1Ptr->bagPocket_Berries, BAG_BERRIES_COUNT, MAX_BERRY_CAPACITY);
+}
+
 void ModMpPreparePartyForBattle(struct Pokemon *party, u8 levelMode, u8 levelArg)
 {
     u32 i;
