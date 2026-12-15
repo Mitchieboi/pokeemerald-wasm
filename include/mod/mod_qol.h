@@ -8,6 +8,8 @@ bool8 ModQolSkipIntro(void);
 bool8 ModQolInstantText(void);
 bool8 ModQolAutoRun(void);
 bool8 ModAutosave(void);
+// Battle experience after the lobby's experience rate (1x to 4x).
+s32 ModQolScaleExp(s32 exp);
 
 // Applied once from ModOnNewGame().
 void ModQolApplyNewGameDefaults(void);

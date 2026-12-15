@@ -70,7 +70,8 @@ struct ModSettings
     /*0x07*/ u8 randFlags;
     /*0x08*/ u8 nuzlocke;
     /*0x09*/ u8 qol;
-    /*0x0A*/ u8 reserved[6];
+    /*0x0A*/ u8 expRate; // experience multiplier in quarters (8 = 2x); 0, from older saves, is 1x
+    /*0x0B*/ u8 reserved[5];
 }; /* size = 0x10 */
 
 struct ModConfig

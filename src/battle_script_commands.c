@@ -1,6 +1,7 @@
 #include "global.h"
 #if WASM
 #include "mod/mod_nuzlocke.h"
+#include "mod/mod_qol.h"
 #include "mod/mod_mp_ghost.h"
 #endif
 #include "battle.h"
@@ -3444,7 +3445,7 @@ static void Cmd_getexp(void)
         {
             gBattleBufferB[gBattleStruct->expGetterBattlerId][0] = 0;
 #if WASM
-            gBattleMoveDamage = ModNuzlockeClampExp(&gPlayerParty[gBattleStruct->expGetterMonId], gBattleMoveDamage);
+            gBattleMoveDamage = ModNuzlockeClampExp(&gPlayerParty[gBattleStruct->expGetterMonId], ModQolScaleExp(gBattleMoveDamage));
             if (GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_HP) && GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_LEVEL) < ModNuzlockeLevelCap())
 #else
             if (GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_HP) && GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_LEVEL) != MAX_LEVEL)

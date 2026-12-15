@@ -30,6 +30,9 @@ static bool8 sFirstEncounter;   // this battle is the area's first encounter (ca
 static bool8 sDupeEncounter;    // dupes clause: species family already caught, does not count
 static bool8 sShinyEncounter;
 static u8 sBattleMapsec;
+static bool8 sInWildBattle;    // between battle start and end (sWildBattle stays set afterwards)
+static bool8 sAreaWasUsed;     // the area's encounter was already spent when this battle began
+static bool8 sCounting;        // encounters have started to count (the rival has given Poké Balls)
 
 // Death message queue (shown back in the overworld)
 static u8 sPendingNames[PARTY_SIZE][POKEMON_NAME_LENGTH + 1];
@@ -131,6 +134,7 @@ void ModNuzlockeOnBattleStart(void)
     struct ModSave *save = ModGetSave();
 
     sWildBattle = FALSE;
+    sInWildBattle = FALSE;
     sFirstEncounter = FALSE;
     sDupeEncounter = FALSE;
     sShinyEncounter = FALSE;
@@ -148,7 +152,23 @@ void ModNuzlockeOnBattleStart(void)
     // Encounters only start counting once the rival hands over the first Poké Balls after the
     // Route 103 battle (the lab script sets FLAG_ADVENTURE_STARTED right after). Earlier wild
     // battles neither use up the area nor allow a catch.
-    sFirstEncounter = FlagGet(FLAG_ADVENTURE_STARTED) && !AreaUsed(save, sBattleMapsec) && !sDupeEncounter;
+    sCounting = FlagGet(FLAG_ADVENTURE_STARTED);
+    sAreaWasUsed = AreaUsed(save, sBattleMapsec);
+    sFirstEncounter = sCounting && !sAreaWasUsed && !sDupeEncounter;
+    sInWildBattle = TRUE;
+}
+
+// What the page shows above a wild battle. 0 outside one; otherwise bit 0 set and:
+// bit 1 first encounter that counts, bit 2 dupes clause applies, bit 3 shiny, bit 4 shiny clause
+// is on, bit 5 the area's encounter was already used, bit 6 encounters count yet;
+// bits 8-15 the area, bits 16-31 the species.
+u32 ModNuzlockeEncounter(void)
+{
+    if (!sInWildBattle || !ModNuzlockeActive())
+        return 0;
+    return 1 | (sFirstEncounter << 1) | (sDupeEncounter << 2) | (sShinyEncounter << 3)
+         | (Clause(MOD_NUZ_SHINY_CLAUSE) << 4) | (sAreaWasUsed << 5) | (sCounting << 6)
+         | ((u32)sBattleMapsec << 8) | ((u32)GetMonData(&gEnemyParty[0], MON_DATA_SPECIES) << 16);
 }
 
 bool8 ModNuzlockeShouldBlockBall(void)
@@ -233,6 +253,8 @@ static void ProcessDeaths(struct ModSave *save)
 void ModNuzlockeOnBattleEnd(void)
 {
     struct ModSave *save = ModGetSave();
+
+    sInWildBattle = FALSE;
 
     if (!ModNuzlockeActive())
         return;

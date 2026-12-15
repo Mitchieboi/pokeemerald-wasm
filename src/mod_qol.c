@@ -161,3 +161,14 @@ bool8 ModAutosave(void)
     return TrySavingData(SAVE_NORMAL) == SAVE_STATUS_OK;
 }
 #endif // WASM
+
+s32 ModQolScaleExp(s32 exp)
+{
+    u32 quarters = ModGetSettings()->expRate;
+
+    if (quarters <= 4 || exp <= 0)
+        return exp;
+    if (quarters > 16)
+        quarters = 16;
+    return exp * quarters / 4;
+}

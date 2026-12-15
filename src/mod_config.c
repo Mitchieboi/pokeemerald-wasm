@@ -58,6 +58,7 @@ u32 ModLayout(u32 key)
     case 24: return MOD_CONFIG_MAGIC;
     case 25: return offsetof(struct ModConfig, entropy);
     case 26: return offsetof(struct ModSave, mpLastSeq);
+    case 27: return offsetof(struct ModSettings, expRate);
     default: return 0xFFFFFFFF;
     }
 }
