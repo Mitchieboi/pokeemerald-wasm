@@ -93,6 +93,16 @@ bool8 ModNuzlockeAreaUsed(u16 mapsec)
     return save != NULL && AreaUsed(save, mapsec);
 }
 
+// Soul Link: a partner's catch from this area has died, or a partner missed the catch, so the
+// encounter here is gone for this player too. The page calls this for every such area. A battle
+// already under way is left alone; the server releases a catch made into a dead link.
+void ModNuzlockeForfeitArea(u32 mapsec)
+{
+    struct ModSave *save = ModGetSave();
+    if (save != NULL && ModNuzlockeActive())
+        SetAreaUsed(save, mapsec);
+}
+
 static bool8 FamilyCaught(u16 species)
 {
     u16 root = ModSpeciesFamilyRoot(species);

@@ -38,6 +38,7 @@ bool8 ModNuzlockeTryShowDeathMessages(void);
 u16 ModNuzlockeDeaths(void);
 u8 ModNuzlockeRunState(void);
 bool8 ModNuzlockeAreaUsed(u16 mapsec);
+void ModNuzlockeForfeitArea(u32 mapsec);
 u32 ModNuzlockeEncounter(void);
 bool8 ModNuzlockeMonIsDead(struct Pokemon *mon);
 
