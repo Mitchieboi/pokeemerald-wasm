@@ -3427,6 +3427,11 @@ static void Cmd_getexp(void)
                         gBattleStruct->expGetterBattlerId = 0;
                     }
 
+#if WASM
+                    // The lobby's experience rate, once per award: the step that hands experience out
+                    // runs again for what is left after each level gained, so it must not scale there.
+                    gBattleMoveDamage = ModQolScaleExp(gBattleMoveDamage);
+#endif
                     PREPARE_MON_NICK_WITH_PREFIX_BUFFER(gBattleTextBuff1, gBattleStruct->expGetterBattlerId, gBattleStruct->expGetterMonId);
                     // buffer 'gained' or 'gained a boosted'
                     PREPARE_STRING_BUFFER(gBattleTextBuff2, i);
@@ -3445,7 +3450,7 @@ static void Cmd_getexp(void)
         {
             gBattleBufferB[gBattleStruct->expGetterBattlerId][0] = 0;
 #if WASM
-            gBattleMoveDamage = ModNuzlockeClampExp(&gPlayerParty[gBattleStruct->expGetterMonId], ModQolScaleExp(gBattleMoveDamage));
+            gBattleMoveDamage = ModNuzlockeClampExp(&gPlayerParty[gBattleStruct->expGetterMonId], gBattleMoveDamage);
             if (GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_HP) && GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_LEVEL) < ModNuzlockeLevelCap())
 #else
             if (GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_HP) && GetMonData(&gPlayerParty[gBattleStruct->expGetterMonId], MON_DATA_LEVEL) != MAX_LEVEL)
